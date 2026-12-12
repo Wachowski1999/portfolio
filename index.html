@@ -101,6 +101,20 @@ footer{margin-top:48px;padding-block:32px 56px;border-top:1px solid var(--line);
 #lb button.c{font:400 .78rem/1 var(--mono);color:var(--fg);background:var(--surface);border:1px solid var(--line);padding:10px 14px;cursor:pointer;letter-spacing:.06em;text-transform:uppercase}
 #lb button.c:focus-visible,#lb button.c:hover{border-color:var(--accent);outline:none}
 @media (prefers-reduced-motion:no-preference){figure img{transition:opacity .25s}figure:hover img{opacity:.92}}
+/* Mobile only: each client shows a preview; a soft black veil hints at the rest and opens the full work on tap. */
+.fold-more,.fold-less{display:none}
+@media (max-width:640px){
+.fold{position:relative}
+section[id] .head h2{-webkit-tap-highlight-color:transparent}
+.fold.closed{max-height:150vw;overflow:hidden}
+.fold.anim{overflow:hidden;transition:max-height .45s ease-in-out}
+.fold.closed .fold-more{display:flex;position:absolute;left:0;right:0;bottom:0;height:62vw;margin:0;padding:0 0 18px;border:0;cursor:pointer;align-items:flex-end;justify-content:center;gap:.5em;font:400 .74rem/1 var(--mono);letter-spacing:.14em;text-transform:lowercase;color:var(--fg);background:linear-gradient(to bottom,rgba(11,12,14,0) 0%,rgba(11,12,14,.55) 38%,rgba(11,12,14,.9) 68%,var(--bg) 100%);-webkit-tap-highlight-color:transparent;z-index:2}
+.fold-more svg,.fold-less svg{width:.95em;height:.95em;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:square;flex:none}
+.fold-more svg{animation:bob 2.2s ease-in-out infinite}
+.fold-more:focus-visible,.fold-less:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.fold.open+.fold-less{display:flex;width:100%;margin:6px 0 0;padding:16px 0;border:0;border-top:1px solid var(--line);background:none;cursor:pointer;align-items:center;justify-content:center;gap:.5em;font:400 .74rem/1 var(--mono);letter-spacing:.14em;text-transform:lowercase;color:var(--muted);-webkit-tap-highlight-color:transparent}
+}
+@media (prefers-reduced-motion:reduce){.fold.anim{transition:none}.fold-more svg{animation:none}}
 </style>
 
 <div class="wrap">
@@ -299,4 +313,57 @@ n.querySelectorAll('.nav-list a').forEach(function(a){a.addEventListener('click'
 })();
 </script>
 
+<script>
+(function(){
+  var mq=window.matchMedia('(max-width:640px)');
+  var dn='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v15M5 12l7 7 7-7"/></svg>';
+  var up='<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20V5M5 12l7-7 7 7"/></svg>';
+  var folds=[];
+  [].slice.call(document.querySelectorAll('section[id]')).forEach(function(sec){
+    var g=sec.querySelector('.grid');if(!g)return;
+    var f=document.createElement('div');f.className='fold';
+    sec.insertBefore(f,g);
+    var n=f.nextSibling;while(n){var nx=n.nextSibling;f.appendChild(n);n=nx}
+    var name=(sec.querySelector('h2')||{}).textContent||'';
+    var more=document.createElement('button');more.type='button';more.className='fold-more';more.setAttribute('aria-expanded','false');more.setAttribute('aria-label','show all work for '+name);more.innerHTML='<span>show all</span>'+dn;
+    f.appendChild(more);
+    var less=document.createElement('button');less.type='button';less.className='fold-less';less.setAttribute('aria-label','show less of '+name);less.innerHTML='<span>show less</span>'+up;
+    sec.appendChild(less);
+    var o={sec:sec,f:f,more:more,less:less,open:false};folds.push(o);
+    more.addEventListener('click',function(){openFold(o)});
+    less.addEventListener('click',function(){closeFold(o)});
+    var h2=sec.querySelector('h2');if(h2)h2.addEventListener('click',function(){if(!mq.matches||f.classList.contains('anim'))return;if(f.classList.contains('closed'))openFold(o);else if(f.classList.contains('open'))closeFold(o)});
+  });
+  function lim(){return document.documentElement.clientWidth*1.5}
+  function raf2(fn){var r=window.requestAnimationFrame||function(c){setTimeout(c,16)};r(function(){r(fn)})}
+  function done(o,fn){var t=false;function e(ev){if(ev&&ev.target!==o.f)return;if(t)return;t=true;o.f.removeEventListener('transitionend',e);fn()}o.f.addEventListener('transitionend',e);setTimeout(e,1500)}
+  function openFold(o){
+    var f=o.f;o.open=true;o.more.setAttribute('aria-expanded','true');
+    var h=f.getBoundingClientRect().height;
+    f.classList.remove('closed');f.classList.add('open','anim');
+    f.style.maxHeight=h+'px';void f.offsetHeight;raf2(function(){f.style.maxHeight=f.scrollHeight+'px'});
+    done(o,function(){f.classList.remove('anim');f.style.maxHeight=''});
+  }
+  function closeFold(o){
+    var f=o.f;o.open=false;o.more.setAttribute('aria-expanded','false');
+    f.style.maxHeight=f.scrollHeight+'px';f.classList.add('anim');void f.offsetHeight;
+    raf2(function(){f.style.maxHeight=lim()+'px'});
+    var y=o.sec.getBoundingClientRect().top+window.pageYOffset-8;
+    window.scrollTo({top:y,behavior:'smooth'});
+    done(o,function(){f.classList.remove('anim','open');f.classList.add('closed');f.style.maxHeight=''});
+  }
+  function sync(){
+    folds.forEach(function(o){
+      var f=o.f;if(f.classList.contains('anim'))return;
+      if(!mq.matches){f.classList.remove('closed','open');f.style.maxHeight='';return}
+      if(o.open){f.classList.add('open');return}
+      f.classList.remove('closed','open');
+      if(f.scrollHeight>lim()*1.2)f.classList.add('closed');
+    });
+  }
+  sync();window.addEventListener('load',sync);
+  if(mq.addEventListener)mq.addEventListener('change',sync);else if(mq.addListener)mq.addListener(sync);
+  var w=window.innerWidth;window.addEventListener('resize',function(){if(window.innerWidth!==w){w=window.innerWidth;sync()}});
+})();
+</script>
 </html>
